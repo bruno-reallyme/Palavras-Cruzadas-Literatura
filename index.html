@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Palavras Cruzadas Literárias Ultra-Imersivas</title>
+<style>
+  body {
+    font-family: 'Georgia', serif;
+    background-color: #fffbe6;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px;
+  }
+  h1 {
+    color: #b22222;
+    text-shadow: 1px 1px 2px #aaa;
+  }
+  #crossword {
+    display: grid;
+    grid-template-columns: repeat(10, 50px);
+    grid-template-rows: repeat(10, 50px);
+    grid-gap: 3px;
+    margin: 20px 0;
+  }
+  .cell {
+    width: 50px;
+    height: 50px;
+    border: 1px solid #333;
+    text-align: center;
+    font-size: 24px;
+    text-transform: uppercase;
+    vertical-align: middle;
+    line-height: 50px;
+    font-weight: bold;
+    cursor: pointer;
+    background-color: #f5f5f5;
+    user-select: none;
+    transition: all 0.3s;
+  }
+  .cell.correct {
+    background-color: #a0e7a0;
+    transform: scale(1.2);
+  }
+  .cell.wrong {
+    background-color: #f08080;
+    color: #fff;
+    transform: shake 0.3s;
+  }
+  @keyframes shake {
+    0% { transform: translateX(0); }
+    25% { transform: translateX(-5px); }
+    50% { transform: translateX(5px); }
+    75% { transform: translateX(-5px); }
+    100% { transform: translateX(0); }
+  }
+  #avatar {
+    width: 200px;
+    margin: 15px;
+    transition: transform 0.5s;
+  }
+  #guess {
+    font-size: 18px;
+    padding: 5px;
+    width: 200px;
+  }
+  button {
+    padding: 10px 20px;
+    font-size: 16px;
+    margin-left: 10px;
+    cursor: pointer;
+    border-radius: 5px;
+    border: none;
+    background-color: #b22222;
+    color: white;
+  }
+  button:hover {
+    background-color: #8b0000;
+  }
+  #result {
+    font-size: 18px;
+    margin: 10px 0;
+    font-weight: bold;
+  }
+  #hints {
+    margin: 15px 0;
+    font-size: 16px;
+    background: #eee;
+    padding: 10px;
+    border-radius: 8px;
+    width: 80%;
+  }
+  #credits {
+    margin-top: 30px;
+    font-size: 12px;
+    color: #555;
+  }
+</style>
+</head>
+<body>
+<h1>Palavras Cruzadas Literárias Ultra-Imersivas</h1>
+<img id="avatar" src="https://i.imgur.com/8Km9tLL.png" alt="Avatar Forca" />
+<div id="result">Digite uma palavra literária:</div>
+<div id="hints"></div>
+<input type="text" id="guess" placeholder="Sua resposta">
+<button onclick="checkWord()">Tentar</button>
+<div id="crossword"></div>
+<audio id="correctSound" src="https://freesound.org/data/previews/320/320654_5260877-lq.mp3"></audio>
+<audio id="wrongSound" src="https://freesound.org/data/previews/256/256113_3263906-lq.mp3"></audio>
+<audio id="letterSound" src="https://freesound.org/data/previews/341/341695_5121236-lq.mp3"></audio>
+<div id="credits">
+  Criado por Bruno Reallyme, criador do Universo Reallyme - 
+  <a href="https://universoreallyme.com.br" target="_blank">universoreallyme.com.br</a>
+</div>
+<script>
+const crosswordSize = 10;
+const crosswordElement = document.getElementById("crossword");
+const hintsDiv = document.getElementById("hints");
+const words = [
+  { word: "POESIA", row: 0, col: 0, dir: "across", color: "#ffcccb", hint: "Expressão literária em versos (6 letras)" },
+  { word: "ROMANCE", row: 2, col: 1, dir: "down", color: "#add8e6", hint: "Narrativa longa e fictícia (7 letras)" },
+  { word: "DRAMA", row: 5, col: 3, dir: "across", color: "#90ee90", hint: "Gênero teatral (5 letras)" },
+  { word: "ENSAIO", row: 7, col: 0, dir: "across", color: "#ffeb3b", hint: "Texto reflexivo e analítico (6 letras)" }
+];
+let grid = Array(crosswordSize).fill().map(()=>Array(crosswordSize).fill(null));
+let errors = 0;
+let avatarParts = [
+  "https://i.imgur.com/8Km9tLL.png",
+  "https://i.imgur.com/XVYlJtZ.png",
+  "https://i.imgur.com/Oc6tZlJ.png",
+  "https://i.imgur.com/W5k0G5b.png",
+  "https://i.imgur.com/Ty0rN2H.png",
+  "https://i.imgur.com/6XnMlKt.png",
+  "https://i.imgur.com/evL4BQt.png"
+];
+
+for(let r=0;r<crosswordSize;r++){
+  for(let c=0;c<crosswordSize;c++){
+    const cell = document.createElement("div");
+    cell.classList.add("cell");
+    cell.id = `cell-${r}-${c}`;
+    crosswordElement.appendChild(cell);
+    grid[r][c] = { cell, letter: "", color: "" };
+  }
+}
+
+words.forEach(w=>{
+  for(let i=0;i<w.word.length;i++){
+    let r = w.row + (w.dir==="down"?i:0);
+    let c = w.col + (w.dir==="across"?i:0);
+    grid[r][c].letter = w.word[i];
+    grid[r][c].color = w.color;
+  }
+});
+
+// Exibir dicas
+let hintsHtml = "<strong>Dicas:</strong><ul>";
+words.forEach(w => {
+  hintsHtml += `<li>${w.hint}</li>`;
+});
+hintsHtml += "</ul>";
+hintsDiv.innerHTML = hintsHtml;
+
+function checkWord(){
+  const guess = document.getElementById("guess").value.toUpperCase();
+  const resultDiv = document.getElementById("result");
+  const correctSound = document.getElementById("correctSound");
+  const wrongSound = document.getElementById("wrongSound");
+  const letterSound = document.getElementById("letterSound");
+
+  let found = false;
+
+  words.forEach(w=>{
+    if(guess === w.word){
+      found = true;
+      for(let i=0;i<w.word.length;i++){
+        let r = w.row + (w.dir==="down"?i:0);
+        let c = w.col + (w.dir==="across"?i:0);
+        const cellObj = grid[r][c];
+        cellObj.cell.textContent = cellObj.letter;
+        cellObj.cell.style.backgroundColor = cellObj.color;
+        cellObj.cell.classList.add("correct");
+        letterSound.play();
+      }
+    }
+  });
+
+  if(found){
+    resultDiv.textContent = `🎉 Acertou! A palavra era: ${guess}`;
+    correctSound.play();
+  }else{
+    resultDiv.textContent = `😢 Errado! Tente novamente.`;
+    wrongSound.play();
+    animateWrong();
+    updateAvatar();
+    for(let i=0;i<guess.length;i++){
+      setTimeout(()=>letterSound.play(), i*200);
+    }
+  }
+  document.getElementById("guess").value = "";
+}
+
+function animateWrong(){
+  crosswordElement.classList.add('shake');
+  setTimeout(()=>crosswordElement.classList.remove('shake'),300);
+}
+
+function updateAvatar(){
+  errors++;
+  if(errors < avatarParts.length){
+    const avatar = document.getElementById("avatar");
+    avatar.src = avatarParts[errors];
+    avatar.style.transform = `rotate(${errors*5}deg)`;
+  }else{
+    document.getElementById("result").textContent = "💀 Sufoco de não leitura! Você perdeu!";
+    document.getElementById("avatar").src = avatarParts[avatarParts.length - 1];
+  }
+}
+</script>
+</body>
+</html>
